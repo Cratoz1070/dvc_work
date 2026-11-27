@@ -1,53 +1,5 @@
 schema: '2.0'
 stages:
-  evaluate:
-    cmd: py -3.13 train.py
-    deps:
-    - path: data/train.csv
-      hash: md5
-      md5: 6355d4abdd853b36353160e108990007
-      size: 78967
-    - path: requirements.txt
-      hash: md5
-      md5: 5c2b4337b3627e48e59a2a0e44c94080
-      size: 73
-    - path: train.py
-      hash: md5
-      md5: 9cb18f4841409d6d8d2cdad26eff19fe
-      size: 4261
-    params:
-      params.yaml:
-        cv:
-          folds: 5
-          random_state: 42
-        features: extended
-        forest:
-          n_estimators: 300
-          max_depth: 7
-          min_samples_leaf: 2
-        logistic:
-          max_iter: 2000
-        model: forest
-        tree:
-          max_depth: 5
-          min_samples_leaf: 5
-    outs:
-    - path: evaluation/importance.csv
-      hash: md5
-      md5: 93a6df35f4cbc4108f2b95fc42b513c1
-      size: 490
-    - path: evaluation/metrics.json
-      hash: md5
-      md5: 80e87b4b69b03e477ab74d9f2bb694cb
-      size: 103
-    - path: evaluation/predictions.csv
-      hash: md5
-      md5: 24d172a234eaea4e08c4abff4f4c04bc
-      size: 21624
-    - path: evaluation/roc.csv
-      hash: md5
-      md5: 8d13a40491b67584a66681b213d4f76d
-      size: 7307
   preprocess:
     cmd: py -3.13 preprocess.py
     deps:
@@ -61,8 +13,8 @@ stages:
       size: 2135
     - path: requirements.txt
       hash: md5
-      md5: 5c2b4337b3627e48e59a2a0e44c94080
-      size: 73
+      md5: 01081ef57d00d88a6f588a38468ae846
+      size: 87
     params:
       params.yaml:
         preprocess:
@@ -77,3 +29,79 @@ stages:
       hash: md5
       md5: 6355d4abdd853b36353160e108990007
       size: 78967
+  train:
+    cmd: py -3.13 train.py
+    deps:
+    - path: data/train.csv
+      hash: md5
+      md5: 6355d4abdd853b36353160e108990007
+      size: 78967
+    - path: requirements.txt
+      hash: md5
+      md5: 01081ef57d00d88a6f588a38468ae846
+      size: 87
+    - path: train.py
+      hash: md5
+      md5: 2731a8e82c1cfe10768852b58fb0dc3d
+      size: 2393
+    params:
+      params.yaml:
+        cv:
+          random_state: 42
+        features: extended
+        forest:
+          n_estimators: 300
+          max_depth: 7
+          min_samples_leaf: 2
+        logistic:
+          max_iter: 2000
+        model: forest
+        tree:
+          max_depth: 5
+          min_samples_leaf: 5
+    outs:
+    - path: model/model.joblib
+      hash: md5
+      md5: 8578034d98ce6014c1c45d654f9c0da0
+      size: 2188539
+  evaluation:
+    cmd: py -3.13 evaluation.py
+    deps:
+    - path: data/test.csv
+      hash: md5
+      md5: aadf050da27366e71018f5d4574d1846
+      size: 19990
+    - path: evaluation.py
+      hash: md5
+      md5: 16f83ed557c49219cc5d97a46033ec52
+      size: 2121
+    - path: model/model.joblib
+      hash: md5
+      md5: 8578034d98ce6014c1c45d654f9c0da0
+      size: 2188539
+    - path: requirements.txt
+      hash: md5
+      md5: 01081ef57d00d88a6f588a38468ae846
+      size: 87
+    params:
+      params.yaml:
+        cv:
+          random_state: 42
+        features: extended
+    outs:
+    - path: evaluation/importance.csv
+      hash: md5
+      md5: 1e289d6f174652a4a81a8839d61e8556
+      size: 506
+    - path: evaluation/metrics.json
+      hash: md5
+      md5: f73dff53ab6cec803f3fd58879691c90
+      size: 101
+    - path: evaluation/predictions.csv
+      hash: md5
+      md5: 5eb66eea8933c87457ea00d2f3640af0
+      size: 5107
+    - path: evaluation/roc.csv
+      hash: md5
+      md5: 9bae5866ce92b353e3f66b886761a87b
+      size: 2247

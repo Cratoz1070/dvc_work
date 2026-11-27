@@ -4,7 +4,6 @@ preprocess:
   random_state: 42
 model: forest
 cv:
-  folds: 5
   random_state: 42
 forest:
   n_estimators: 300

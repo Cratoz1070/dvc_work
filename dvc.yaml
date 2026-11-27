@@ -10,7 +10,7 @@ stages:
     outs:
       - data/train.csv
       - data/test.csv
-  evaluate:
+  train:
     cmd: py -3.13 train.py
     deps:
       - data/train.csv
@@ -23,6 +23,18 @@ stages:
       - forest
       - logistic
       - tree
+    outs:
+      - model/model.joblib
+  evaluation:
+    cmd: py -3.13 evaluation.py
+    deps:
+      - data/test.csv
+      - model/model.joblib
+      - evaluation.py
+      - requirements.txt
+    params:
+      - features
+      - cv
     metrics:
       - evaluation/metrics.json:
           cache: false

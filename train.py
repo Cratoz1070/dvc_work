@@ -4,14 +4,11 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import yaml
-from sklearn.base import clone
 from sklearn.compose import ColumnTransformer
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.impute import SimpleImputer
-from sklearn.inspection import permutation_importance
 from sklearn.linear_model import LogisticRegression
-from sklearn.metrics import accuracy_score, f1_score, roc_auc_score, roc_curve
-from sklearn.model_selection import StratifiedKFold
+from joblib import dump
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import OneHotEncoder, StandardScaler
 from sklearn.tree import DecisionTreeClassifier
@@ -62,47 +59,13 @@ def main():
     y = data["Survived"]
     X = data.drop(columns="Survived")
     numeric, categorical = FEATURE_SETS[params["features"]]
-    features = numeric + categorical
     seed = params["cv"]["random_state"]
-    cv = StratifiedKFold(n_splits=params["cv"]["folds"], shuffle=True, random_state=seed)
     pipeline = make_pipeline(numeric, categorical, make_estimator(params, seed))
-
-    predictions = []
-    scores = []
-    importance = []
-    for fold, (fit_idx, check_idx) in enumerate(cv.split(X, y), start=1):
-        model = clone(pipeline).fit(X.iloc[fit_idx], y.iloc[fit_idx])
-        check = X.iloc[check_idx]
-        actual = y.iloc[check_idx]
-        predicted = model.predict(check)
-        probability = model.predict_proba(check)[:, 1]
-        predictions.append(pd.DataFrame({
-            "passenger_id": check["PassengerId"].to_numpy(), "fold": fold,
-            "actual": actual.to_numpy(), "predicted": predicted, "probability": probability,
-        }))
-        scores.append({
-            "accuracy": accuracy_score(actual, predicted),
-            "f1": f1_score(actual, predicted, zero_division=0),
-            "roc_auc": roc_auc_score(actual, probability),
-        })
-        result = permutation_importance(
-            model, check[features], actual, scoring="accuracy",
-            n_repeats=5, random_state=seed,
-        )
-        importance.append(result.importances_mean)
-
-    output = Path("evaluation")
+    pipeline.fit(X, y)
+    output = Path("model")
     output.mkdir(exist_ok=True)
-    metrics = pd.DataFrame(scores).mean().to_dict()
-    (output / "metrics.json").write_text(json.dumps(metrics, indent=2) + "\n", encoding="utf-8")
-    oof = pd.concat(predictions, ignore_index=True).sort_values("passenger_id")
-    oof.to_csv(output / "predictions.csv", index=False)
-    fpr, tpr, _ = roc_curve(oof["actual"], oof["probability"])
-    pd.DataFrame({"fpr": fpr, "tpr": tpr}).to_csv(output / "roc.csv", index=False)
-    pd.DataFrame({"feature": features, "accuracy_drop": np.mean(importance, axis=0)}).to_csv(
-        output / "importance.csv", index=False,
-    )
-    print(json.dumps(metrics, indent=2))
+    dump(pipeline, output / "model.joblib")
+    print(f"Saved trained model to {output / 'model.joblib'}")
 
 
 if __name__ == "__main__":
