@@ -8,11 +8,11 @@
 2. В [`preprocess.py`](preprocess.py) создаются подготовленные `data/train.csv` и `data/test.csv`.
 3. В [`train.py`](train.py) выбранная модель обучается на `data/train.csv` и сохраняется в `model/model.joblib`.
 4. В [`evaluation.py`](evaluation.py) сохранённая модель проверяется на `data/test.csv`, а результаты записываются в `evaluation/`. [`dvc.lock`](dvc.lock) фиксирует состояние всех этапов.
-4. Выполнены два эксперимента. `baseline` использует базовые признаки. `extended` добавляет обращение из имени, семейные, возрастные признаки и признаки каюты. В обоих вариантах возраст заполняется медианой, а параметры леса и проверочные фолды одинаковы.
+5. В экспериментах `baseline` и `extended` сравниваются базовые и расширенные признаки. Дополнительно в проекте есть отдельные запуски Ludwig и LightAutoML.
 
 ## Результаты
 
-Метрики в таблице получены на отложенных строках `data/test.csv`, которые не использовались при обучении.
+В таблице приведены исторические результаты первой версии проекта, усреднённые по пяти фолдам на полном наборе. Результаты текущего пайплайна на отложенном `data/test.csv` приведены в разделе LightAutoML.
 
 | Эксперимент | Accuracy | F1 по выжившим | ROC-AUC |
 | --- | ---: | ---: | ---: |
@@ -32,7 +32,7 @@ dvc version
 
 Первая команда устанавливает версии библиотек, указанные в [`requirements.txt`](requirements.txt). Вторая проверяет, что `dvc` доступен в терминале. Этапы запускают `preprocess.py`, `train.py` и `evaluation.py`, поэтому пакеты должны быть доступны именно этому Python.
 
-Поместите исходный `train.csv` из [соревнования Titanic на Kaggle](https://www.kaggle.com/competitions/titanic/data) в папку `data`. Нужен файл с целевым столбцом `Survived`. В репозитории публикуется `.dvc`-файл с метаданными, а исходный CSV добавлен в `data/.gitignore`. В текущей конфигурации отдельное DVC-хранилище не настроено.
+Скопируйте исходный `train.csv` из соревнования Titanic в `data/raw.csv`. Нужен файл с целевым столбцом `Survived`. В репозитории хранится `data/raw.csv.dvc` с метаданными, а исходный CSV игнорируется Git. В текущей конфигурации отдельное DVC-хранилище не настроено. [Данные Titanic на Kaggle](https://www.kaggle.com/competitions/titanic/data)
 
 ```powershell
 dvc repro
@@ -40,6 +40,47 @@ Get-Content .\evaluation\metrics.json
 ```
 
 `dvc repro` проверяет входы, настройки и выходы. Он запускает устаревшие этапы в порядке `preprocess → train → evaluation`. `Get-Content` показывает итоговые метрики. Для принудительного повторного запуска используйте `dvc repro --force`.
+
+## Как переключаться между Python-окружениями
+
+В Windows основной DVC-пайплайн и установленный Ludwig используют Python 3.13. Для LightAutoML создано отдельное окружение `.venv-lightautoml` на Python 3.11. Все команды ниже выполняются в PowerShell из корня проекта.
+
+### Способ 1. Вызывать нужный Python напрямую
+
+Активация окружения при таком запуске не нужна. Например, из нового терминала можно последовательно запустить Ludwig, LightAutoML и основной пайплайн:
+
+```powershell
+ludwig train --config ludwig_titanic.yaml --dataset data/train.csv --output_directory ludwig_results --skip_save_progress --skip_save_model
+.\.venv-lightautoml\Scripts\python.exe .\train_lightautoml.py
+dvc repro
+```
+
+Команда `ludwig` использует CLI, установленный в Python 3.13. Проверьте его путь через `Get-Command ludwig`, если в системе несколько установок. Для LightAutoML путь к интерпретатору указан прямо в команде. DVC выбирает Python для своих этапов по `cmd` в `dvc.yaml`, где используется `py -3.13`. При запуске других скриптов на основном Python можно явно указать версию, например `py -3.13 .\train.py`.
+
+### Способ 2. Активировать окружение в терминале
+
+Если предстоит выполнить несколько команд LightAutoML подряд, активируйте окружение:
+
+```powershell
+.\.venv-lightautoml\Scripts\Activate.ps1
+python --version
+python -c "import sys; print(sys.executable)"
+python .\train_lightautoml.py
+deactivate
+```
+
+В активном окружении команда `python` указывает на `.venv-lightautoml\Scripts\python.exe` и показывает Python 3.11. `deactivate` возвращает терминал к прежним настройкам. Затем можно запускать Ludwig или активировать другое окружение. Если PowerShell блокирует `Activate.ps1`, используйте первый способ с прямым путём к `python.exe`.
+
+Для ещё одного инструмента создайте отдельное окружение на подходящей версии Python. Например, эти команды создают окружение на Python 3.13, проверяют его и выходят из него:
+
+```powershell
+py -3.13 -m venv .venv-other
+.\.venv-other\Scripts\Activate.ps1
+python -m pip --version
+deactivate
+```
+
+Устанавливайте зависимости через `python -m pip` внутри нужного окружения или указывайте полный путь к его `python.exe`. Так пакеты попадут туда же, откуда будет запускаться инструмент.
 
 ## Как повторить сравнение
 
@@ -66,6 +107,8 @@ Invoke-Item .\.dvc\tmp\titanic-plots\index.html
 
 ## Сравнение моделей на расширенных признаках
 
+В таблице показаны исторические результаты кросс-валидации до перехода на отложенный тестовый набор.
+
 | Эксперимент | Accuracy | F1 по выжившим | ROC-AUC |
 | --- | ---: | ---: | ---: |
 | `model-forest` | 83,95% | 78,10% | 0,87283 |
@@ -74,7 +117,7 @@ Invoke-Item .\.dvc\tmp\titanic-plots\index.html
 
 Случайный лес показал лучшие Accuracy и F1. Логистическая регрессия нашла на 6 выживших больше (`262` против `256`), и при этом дала на 15 больше ложных прогнозов выживания (`72` против `57`). ROC-AUC леса и регрессии отличается менее чем на `0,0001`.
 
-Для всех трёх моделей используются одинаковые фолды и предобработка. В `params.yaml` параметр `model` выбирает `forest` (случайный лес), `logistic` (логистическую регрессию) или `tree` (дерево решений). Команды сравнения используют временные каталоги. Если `train.csv` только что скопирован в свежий клон, сначала добавьте его в кэш командой `dvc add data/train.csv`.
+Команды ниже проверяют все три модели на одном отложенном наборе. В `params.yaml` параметр `model` выбирает `forest` (случайный лес), `logistic` (логистическую регрессию) или `tree` (дерево решений). Эксперименты используют временные каталоги. Если `data/raw.csv` только что скопирован в свежий клон, сначала добавьте его в кэш командой `dvc add data/raw.csv`.
 
 ```powershell
 dvc exp run --temp -n model-forest -S 'model=forest' -S 'features=extended'
@@ -106,3 +149,25 @@ Get-Content .\ludwig_results\experiment_run\training_statistics.json
 ```
 
 Так можно открыть статистику первого запуска. При повторных запусках проверьте путь, который Ludwig напечатает в терминале. Папка `ludwig_results/` исключена из Git.
+
+## Отдельный эксперимент с LightAutoML
+
+[`train_lightautoml.py`](train_lightautoml.py) обучает `TabularAutoML` на расширенных признаках из `data/train.csv` и проверяет прогнозы на `data/test.csv`. Запуск выполняется напрямую через Python. Для скрипта используется Python **3.11 x64** и отдельное окружение `.venv-lightautoml`. У зависимости `statsmodels==0.14.0` есть готовый пакет для Windows под Python 3.11. [Пакеты statsmodels на PyPI](https://pypi.org/project/statsmodels/0.14.0/#files)
+
+Первый запуск из корня проекта в PowerShell:
+
+```powershell
+py -3.11 -m venv .venv-lightautoml
+.\.venv-lightautoml\Scripts\python.exe -m pip install --only-binary=statsmodels "numpy<2" "lightautoml==0.4.2"
+dvc repro preprocess
+.\.venv-lightautoml\Scripts\python.exe .\train_lightautoml.py
+```
+
+Если окружение уже настроено и данные подготовлены, достаточно последней команды. После запуска в `evaluation_lightautoml/` появятся `metrics.json` и `predictions.csv`. Каждый новый запуск перезаписывает эти файлы. Папки окружения и результатов исключены из Git.
+
+| Модель на тех же 179 пассажирах `data/test.csv` | Accuracy | F1 по выжившим | ROC-AUC |
+| --- | ---: | ---: | ---: |
+| Случайный лес (`forest`, `extended`) | 80,45% | 73,28% | 0,8468 |
+| LightAutoML (`extended`) | 83,24% | 77,94% | 0,8567 |
+
+В этом запуске LightAutoML улучшил Accuracy на 2,79 п. п. и F1 на 4,66 п. п. Подбор моделей и параметров ограничен временем, поэтому при повторе метрики могут немного отличаться. [Как работает скрипт LightAutoML](PROJECT_GUIDE.md#как-работает-train_lightautomlpy)
