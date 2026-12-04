@@ -1,0 +1,57 @@
+input_features:
+  - name: Pclass
+    type: number
+
+  - name: Age
+    type: number
+
+  - name: SibSp
+    type: number
+
+  - name: Parch
+    type: number
+
+  - name: Fare
+    type: number
+
+  - name: FamilySize
+    type: number
+
+  - name: IsAlone
+    type: binary
+
+  - name: HasCabin
+    type: binary
+
+  - name: FarePerPerson
+    type: number
+
+  - name: Child
+    type: binary
+
+  - name: Mother
+    type: binary
+
+  - name: Sex
+    type: category
+
+  - name: Embarked
+    type: category
+
+  - name: Title
+    type: category
+
+  - name: FamilyCategory
+    type: category
+
+  - name: Deck
+    type: category
+
+output_features:
+  - name: Survived
+    type: binary
+    calibration: false
+
+trainer:
+  epochs: 10
+  batch_size: 64
